@@ -4,6 +4,15 @@ using UniRx;
 
 public class TouchInputCalculator : IObservable<Direction> {
 
+	private float DeadZone {
+		get;
+		set;
+	}
+
+	private float DPI {
+		get; set;
+	}
+
 	private Subject<Direction> DirectionStream {
 		get;
 		set;
@@ -15,7 +24,7 @@ public class TouchInputCalculator : IObservable<Direction> {
 		set;
 	}
 
-	private static readonly TouchPhase[] ongoingTouchPhases = new TouchPhase[] {TouchPhase.Moved, TouchPhase.Moved};
+	private static readonly TouchPhase[] ongoingTouchPhases = new TouchPhase[] {TouchPhase.Moved, TouchPhase.Stationary};
 	private IObservable<IMyTouch> TouchOnGoingStream 
 	{
 		get;
@@ -29,25 +38,24 @@ public class TouchInputCalculator : IObservable<Direction> {
 		set;
 	}
 
-	public TouchInputCalculator(IObservable<IMyTouch[]> touchStream) {
-		var firstTouchStream = touchStream.SelectMany(touches => {
+	public TouchInputCalculator(IObservable<IMyTouch[]> touchStream, float deadZoneInInches, float dpi) {
+
+		DeadZone = deadZoneInInches;
+		DPI = dpi;
+		DirectionStream = new Subject<Direction>();
+
+		var firstFingerTouchStream = touchStream.SelectMany(touches => {
 			var firstFingerIndex = System.Array.FindIndex(touches, t => t.fingerId == 0);
 
-			if (firstFingerIndex == -1) 
-			{
-				return Observable.Empty<IMyTouch>();
-			}
-			else 
-			{
-				return Observable.Return<IMyTouch>(touches[firstFingerIndex]);
-			}
+			return firstFingerIndex == -1 ? 
+				Observable.Empty<IMyTouch>() : 
+				Observable.Return<IMyTouch>(touches[firstFingerIndex]);
 		});
 
-		TouchStartStream = firstTouchStream.Where(touch => TouchPhase.Began == touch.phase);
-		TouchOnGoingStream = firstTouchStream.Where(touch => ongoingTouchPhases.Contains(touch.phase));
-		TouchEndStream = firstTouchStream.Where(touch => endTouchPhases.Contains(touch.phase));
+		TouchStartStream = firstFingerTouchStream.Where(touch => TouchPhase.Began == touch.phase);
+		TouchOnGoingStream = firstFingerTouchStream.Where(touch => ongoingTouchPhases.Contains(touch.phase));
+		TouchEndStream = firstFingerTouchStream.Where(touch => endTouchPhases.Contains(touch.phase));
 
-		DirectionStream = new Subject<Direction>();
 	}
 
 	private Direction CalculateDirection(IMyTouch[] touches) {

@@ -4,6 +4,8 @@ using UniRx;
 
 public class InputLoader : PresenterBase {
 
+	public const float DEAD_ZONE_INCHES = 1;
+
 	public IObservable<Direction> DirectionStream {
 		get;
 		private set;
@@ -22,7 +24,8 @@ public class InputLoader : PresenterBase {
 		var updates = Observable.EveryUpdate();
 
 		if (Input.touchSupported) {
-			DirectionStream = new TouchInputCalculator(updates.Select(_ => Input.touches.Select(t => new MyTouchImpl(t) as IMyTouch).ToArray()));
+			var touchStream = updates.Select(_ => Input.touches.Select(t => new MyTouchImpl(t) as IMyTouch).ToArray());
+			DirectionStream = new TouchInputCalculator(touchStream, DEAD_ZONE_INCHES, Screen.dpi);
 		}
 		else {
 			DirectionStream = new KeyboardInputCalculator();
