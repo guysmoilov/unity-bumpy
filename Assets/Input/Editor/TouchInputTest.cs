@@ -3,106 +3,142 @@ using UniRx;
 using NUnit.Framework;
 using NSubstitute;
 using System.Threading;
+using System;
+using System.Linq;
 
-[TestFixture]
+[TestFixture, Timeout(500)]
 public class TouchInputTest {
-
-	IMyTouch begin;
-	IMyTouch move;
-	IMyTouch end;
 
 	int dpi;
 	float deadZone;
+	
+	private IMyTouch TouchMock(TouchPhase phase, Vector2 position) {
+		var touch = Substitute.For<IMyTouch>();
+		touch.phase = phase;
+		touch.position = position;
+		touch.fingerId = 0;
+
+		return touch;
+	}
 
 	[SetUp]
 	public void SetUp() {
-		begin = Substitute.For<IMyTouch>();
-		begin.phase = TouchPhase.Began;
-		begin.position = Vector2.zero;
-		begin.fingerId = 0;
-
-		move = Substitute.For<IMyTouch>();
-		move.phase = TouchPhase.Moved;
-		move.position = Vector2.zero;
-		move.fingerId = 0;
-
-		end = Substitute.For<IMyTouch>();
-		end.phase = TouchPhase.Ended;
-		end.position = Vector2.zero;
-		end.fingerId = 0;
-
 		dpi = 1;
 		deadZone = 0.5f;
 	}
 
-	private void AssertMove(Vector2[] movePositions, Direction[] expectedDirections, bool withEnd) {
+	private class AssertData {
+		public IMyTouch startTouch;
+		public IMyTouch[] moveTouches;
+		public Direction[] expectedDirections;
+		public IMyTouch endTouch;
+	}
+
+	private void AssertMove(Func<AssertData> assertDataGenerator) {
 		var touchStream = new Subject<IMyTouch[]>();
 		var target = new TouchInputCalculator(touchStream, deadZone, dpi);
-		
-		int resultCount = 0;
-		int expectedResultCount = withEnd ? expectedDirections.Length + 1 : expectedDirections.Length;
-		Direction[] result = new Direction[expectedResultCount];
-		
-		target.ObserveOn(Scheduler.CurrentThread).Subscribe(dir => {
-			result[resultCount] = dir;
-			++resultCount;
+
+		var assertData = assertDataGenerator();
+
+		while (assertData != null) {
+
+			var expectedDirections = assertData.expectedDirections;
+			bool withEnd = assertData.endTouch != null;
+			
+			int resultCount = 0;
+			int expectedResultCount = withEnd ? expectedDirections.Length + 1 : expectedDirections.Length;
+			Direction[] result = new Direction[expectedResultCount];
+			
+			var subscription = target.ObserveOn(Scheduler.CurrentThread).Subscribe(dir => {
+				result[resultCount] = dir;
+				++resultCount;
+			});
+
+			touchStream.OnNext(new IMyTouch[] {assertData.startTouch});
+
+			foreach (var touch in assertData.moveTouches) 
+			{
+				touchStream.OnNext(new IMyTouch[] {touch});
+			}
+
+			if (withEnd) {
+				touchStream.OnNext(new IMyTouch[] {assertData.endTouch});
+			}
+			
+			while (resultCount < expectedResultCount) {
+				Thread.Sleep(10);
+			}
+			
+			Assert.That(resultCount, Is.EqualTo(expectedResultCount));
+			
+			for (int i = 0; i < expectedDirections.Length; i++) {
+				Assert.That(result[i], Is.EqualTo(expectedDirections[i]));
+			}
+			
+			if (withEnd) {
+				Assert.That(result[resultCount - 1], Is.EqualTo(Direction.Neutral));
+			}
+
+			subscription.Dispose();
+
+			// Check for more assert data
+			assertData = assertDataGenerator();
+		}
+	}
+
+	private void AssertMove(Vector2 startPosition, Vector2[] movePositions, Direction[] expectedDirections, Vector2? endPosition) {
+		var callCount = 0;
+		AssertMove(() => {
+			if (callCount == 0) {
+				++callCount;
+				return new AssertData() {
+					startTouch = TouchMock(TouchPhase.Began, startPosition),
+					moveTouches = (from pos in movePositions select TouchMock(TouchPhase.Moved, pos)).ToArray(),
+					expectedDirections = expectedDirections,
+					endTouch = endPosition.HasValue ? TouchMock(TouchPhase.Ended, endPosition.Value) : null
+				};
+			}
+			else 
+			{
+				return null;
+			}
 		});
-		
-		touchStream.OnNext(new IMyTouch[] {begin});
+	}
 
-		foreach (var position in movePositions) {
-			var newMove = Substitute.For<IMyTouch>();
-			newMove.position = position;
-			newMove.phase = TouchPhase.Moved;
-			newMove.fingerId = 0;
+	private void AssertMove(Vector2 startPosition, Vector2[] movePositions, Direction[] expectedDirections, bool withEnd) {
+		var endPosition = withEnd ? new Vector2?(Vector2.zero) : null;
+		AssertMove(startPosition, movePositions, expectedDirections, endPosition);
+	}
 
-			touchStream.OnNext(new IMyTouch[] {newMove});
-		}
-
-		if (withEnd) {
-			touchStream.OnNext(new IMyTouch[] {end});
-		}
-		
-		while (resultCount < expectedResultCount) {
-			Thread.Sleep(10);
-		}
-
-		Assert.That(resultCount, Is.EqualTo(expectedResultCount));
-
-		for (int i = 0; i < expectedDirections.Length; i++) {
-			Assert.That(result[i], Is.EqualTo(expectedDirections[i]));
-		}
-		
-		if (withEnd) {
-			Assert.That(result[resultCount - 1], Is.EqualTo(Direction.Neutral));
-		}
+	private void AssertMove(Vector2[] movePositions, Direction[] expectedDirections, bool withEnd) {
+		AssertMove(Vector2.zero, movePositions, expectedDirections, withEnd);
 	}
 
 	private void AssertMove(Vector2 movePosition, Direction expectedDirection, bool withEnd) {
 		AssertMove(new Vector2[] {movePosition}, new Direction[] {expectedDirection}, withEnd);
 	}
 
-	[Test, Timeout(500)]
+	[Test]
 	public void testRightWithEnd() {
 		AssertMove(Vector2.right, Direction.Right, true);
 	}
 	
-	[Test, Timeout(500)]
+	[Test]
 	public void testLeftWithEnd() {
 		AssertMove(Vector2.left, Direction.Left, true);
 	}
 	
-	[Test, Timeout(500)]
+	[Test]
 	public void testUpWithEnd() {
 		AssertMove(Vector2.up, Direction.Up, true);
 	}
 	
-	[Test, Timeout(500)]
+	[Test]
 	public void testDownWithEnd() {
 		AssertMove(Vector2.down, Direction.Down, true);
 	}
 	
-	[Test, Timeout(500)]
+	[Test]
 	public void testNeutralWithEnd() {
 		AssertMove(Vector2.zero, Direction.Neutral, true);
 	}
@@ -122,7 +158,7 @@ public class TouchInputTest {
 		AssertMove(diagonalVector * (dpi * (-1))  + smallXVector, below ? Direction.Neutral : Direction.Down, false);
 	}
 
-	[Test, Timeout(500)]
+	[Test]
 	public void testDeadZone_below() {
 		deadZone = 1f;
 		dpi = 400;
@@ -130,7 +166,7 @@ public class TouchInputTest {
 		deadZoneTestTemplate(true);
 	}
 	
-	[Test, Timeout(500)]
+	[Test]
 	public void testDeadZone_above() {
 		deadZone = 0.5f;
 		dpi = 300;
@@ -138,7 +174,7 @@ public class TouchInputTest {
 		deadZoneTestTemplate(false);
 	}
 	
-	[Test, Timeout(500)]
+	[Test]
 	public void testMovingTouch() {
 		var movingTouches = new Vector2[] {
 			Vector2.right,
@@ -157,5 +193,117 @@ public class TouchInputTest {
 		};
 
 		AssertMove(movingTouches, expectedDirections, true);
+	}
+	
+	[Test]
+	public void testTouchStartingAtOffset() {
+		var startPosition = new Vector2(100, 100);
+		var rightPosition = new Vector2(200, 100);
+		var downPosition = new Vector2(100,0);
+		var movePositions = new Vector2[] { rightPosition, downPosition };
+		var expectedDirections = new Direction[] { Direction.Right, Direction.Down, Direction.Neutral};
+
+		AssertMove(startPosition, movePositions, expectedDirections, true);
+	}
+	
+	[Test]
+	public void testTouchEndingAtOffset() {
+		var rightPosition = new Vector2(200, 0);
+		var downPosition = new Vector2(0,-200);
+		var movePositions = new Vector2[] { rightPosition, downPosition };
+		var expectedDirections = new Direction[] { Direction.Right, Direction.Down, Direction.Neutral};
+		var endPosition = new Vector2?(new Vector2(-300, -300));
+
+		AssertMove(Vector2.zero, movePositions, expectedDirections, endPosition);
+	}
+	
+	[Test]
+	public void testMultipleTouches() {
+		var touchStarts = new IMyTouch[] {
+			TouchMock(TouchPhase.Began, Vector2.zero),
+			TouchMock(TouchPhase.Began, new Vector2(100, 100))
+		};
+
+		var touchMoves = new IMyTouch[][] {
+			new IMyTouch[] {
+				TouchMock(TouchPhase.Moved, Vector2.left)
+			},
+			new IMyTouch[] {
+				TouchMock(TouchPhase.Moved, new Vector2(100, 200))
+			}
+		};
+
+		var expectedDirections = new Direction[][] {
+			new Direction[] {
+				Direction.Left
+			},
+			new Direction[] {
+				Direction.Up
+			}
+		};
+
+		var endPositions = new IMyTouch[] {
+			TouchMock(TouchPhase.Ended, Vector2.left),
+			null
+		};
+
+		var callCount = 0;
+		AssertMove(() => {
+
+			if (callCount >= touchStarts.Length) 
+			{
+				return null;
+			}
+
+			var assertData = new AssertData() {
+				startTouch = touchStarts[callCount],
+				moveTouches = touchMoves[callCount],
+				expectedDirections = expectedDirections[callCount],
+				endTouch = endPositions[callCount]
+			};
+
+			++callCount;
+			return assertData;
+		});
+	}
+	
+	[Test]
+	public void testStationaryTouch() {
+		var callCount = 0;
+		AssertMove(() => {
+
+			if (callCount != 0) 
+			{
+				return null;
+			}
+
+			++callCount;
+			return new AssertData() {
+				startTouch = TouchMock(TouchPhase.Began, Vector2.zero),
+				moveTouches = new IMyTouch[] {TouchMock(TouchPhase.Stationary, Vector2.up)},
+				expectedDirections = new Direction[] {Direction.Up},
+				endTouch = null
+			};
+		});
+	}
+	
+	[Test]
+	public void testCanceledTouch() {
+		var callCount = 0;
+		AssertMove(() => {
+			
+			if (callCount != 0) 
+			{
+				return null;
+			}
+			
+			++callCount;
+			return new AssertData() {
+				startTouch = TouchMock(TouchPhase.Began, Vector2.zero),
+				moveTouches = new IMyTouch[] {TouchMock(TouchPhase.Moved, Vector2.up)},
+				expectedDirections = new Direction[] {Direction.Up},
+				endTouch = TouchMock(TouchPhase.Canceled, Vector2.up)
+			};
+		});
 	}
 }
