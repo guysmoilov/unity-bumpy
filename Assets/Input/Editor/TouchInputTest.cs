@@ -154,8 +154,9 @@ public class TouchInputTest {
 		AssertMove((Vector2.down * dpi) + smallYVector, below ? Direction.Neutral : Direction.Down, false);
 		
 		var diagonalVector = new Vector2(1f,1f).normalized;
-		AssertMove(diagonalVector * dpi  - smallXVector, below ? Direction.Neutral : Direction.Up, false);
-		AssertMove(diagonalVector * (dpi * (-1))  + smallXVector, below ? Direction.Neutral : Direction.Down, false);
+		var smallDiagonalVector = new Vector2(1f, 2f) * (below ? -1 : 1);
+		AssertMove(diagonalVector * dpi  + smallDiagonalVector, below ? Direction.Neutral : Direction.Up, false);
+		AssertMove(diagonalVector * (dpi * (-1)) - smallDiagonalVector, below ? Direction.Neutral : Direction.Down, false);
 	}
 
 	[Test]
@@ -201,7 +202,7 @@ public class TouchInputTest {
 		var rightPosition = new Vector2(200, 100);
 		var downPosition = new Vector2(100,0);
 		var movePositions = new Vector2[] { rightPosition, downPosition };
-		var expectedDirections = new Direction[] { Direction.Right, Direction.Down, Direction.Neutral};
+		var expectedDirections = new Direction[] { Direction.Right, Direction.Down };
 
 		AssertMove(startPosition, movePositions, expectedDirections, true);
 	}
@@ -211,7 +212,7 @@ public class TouchInputTest {
 		var rightPosition = new Vector2(200, 0);
 		var downPosition = new Vector2(0,-200);
 		var movePositions = new Vector2[] { rightPosition, downPosition };
-		var expectedDirections = new Direction[] { Direction.Right, Direction.Down, Direction.Neutral};
+		var expectedDirections = new Direction[] { Direction.Right, Direction.Down };
 		var endPosition = new Vector2?(new Vector2(-300, -300));
 
 		AssertMove(Vector2.zero, movePositions, expectedDirections, endPosition);

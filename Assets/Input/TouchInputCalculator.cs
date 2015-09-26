@@ -1,8 +1,11 @@
 ﻿using UnityEngine;
 using System.Collections;
 using UniRx;
+using System.Collections.Generic;
 
 public class TouchInputCalculator : IObservable<Direction> {
+
+	private IDictionary<Vector2, Direction> BasicDirectionMap {get; set;}
 
 	private float DeadZone {
 		get;
@@ -43,6 +46,13 @@ public class TouchInputCalculator : IObservable<Direction> {
 		DeadZone = deadZoneInInches;
 		DPI = dpi;
 		DirectionStream = new Subject<Direction>();
+
+		BasicDirectionMap = new Dictionary<Vector2, Direction>();
+		BasicDirectionMap.Add(Vector2.right, Direction.Right);
+		BasicDirectionMap.Add(Vector2.left, Direction.Left);
+		BasicDirectionMap.Add(Vector2.up, Direction.Up);
+		BasicDirectionMap.Add(Vector2.down, Direction.Down);
+
 		InitStreams(touchStream);
 	}
 
@@ -72,7 +82,29 @@ public class TouchInputCalculator : IObservable<Direction> {
 	}
 
 	private Direction CalculateDirection(IMyTouch startTouch, IMyTouch ongoingTOuch) {
-		throw new System.NotImplementedException();
+
+		// Check deadzone
+		if (Vector2.Distance(startTouch.position, ongoingTOuch.position) < DeadZone * DPI) {
+			return Direction.Neutral;
+		}
+
+		// If not in deadzone, find the direction using dor product
+		var touchDirection = ongoingTOuch.position - startTouch.position;
+
+		var max = float.MinValue;
+		var maxKey = Vector2.zero;
+
+		foreach (var dir in BasicDirectionMap.Keys) {
+
+			// Dot product will be larger the closer the two vectors' direction is
+			var dot = Vector2.Dot(touchDirection, dir);
+			if (dot > max) {
+				max = dot;
+				maxKey = dir;
+			}
+		}
+
+		return BasicDirectionMap[maxKey];
 	}
 
 	public System.IDisposable Subscribe(IObserver<Direction> observer)
