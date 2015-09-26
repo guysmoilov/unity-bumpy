@@ -4,7 +4,7 @@ using UniRx;
 
 public class InputLoader : PresenterBase {
 
-	public const float DEAD_ZONE_INCHES = 1;
+	public const float DEAD_ZONE_INCHES = 0.25f;
 
 	public IObservable<Direction> DirectionStream {
 		get;
