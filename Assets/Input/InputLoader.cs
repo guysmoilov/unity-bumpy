@@ -28,7 +28,8 @@ public class InputLoader : PresenterBase {
 			DirectionStream = new TouchInputCalculator(touchStream, DEAD_ZONE_INCHES, Screen.dpi);
 		}
 		else {
-			DirectionStream = new KeyboardInputCalculator();
+			var axesStream = updates.Select(_ => new Vector2(Input.GetAxis("horizontal"), Input.GetAxis("vertical")));
+			DirectionStream = new KeyboardInputCalculator(axesStream);
 		}
 	}
 
