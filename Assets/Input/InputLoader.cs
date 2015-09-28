@@ -2,7 +2,11 @@
 using System.Linq;
 using UniRx;
 
-public class InputLoader : PresenterBase {
+public interface IInputProvider {
+	IObservable<Direction> DirectionStream { get; }
+}
+
+public class InputLoader : PresenterBase, IInputProvider {
 
 	public const float DEAD_ZONE_INCHES = 0.25f;
 
@@ -28,7 +32,7 @@ public class InputLoader : PresenterBase {
 			DirectionStream = new TouchInputCalculator(touchStream, DEAD_ZONE_INCHES, Screen.dpi);
 		}
 		else {
-			var axesStream = updates.Select(_ => new Vector2(Input.GetAxis("horizontal"), Input.GetAxis("vertical")));
+			var axesStream = updates.Select(_ => new Vector2(Input.GetAxis("Horizontal"), Input.GetAxis("Vertical")));
 			DirectionStream = new KeyboardInputCalculator(axesStream);
 		}
 	}
