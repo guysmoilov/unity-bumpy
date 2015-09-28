@@ -1,10 +1,25 @@
 ﻿using UnityEngine;
 using UniRx;
 using System.Collections;
+using System.Collections.Generic;
 
 public class PlayerPresenter : PresenterBase<IInputProvider> {
 
     private Subject<string> finishedAnimations;
+	private Animator playerAnimator;
+
+	private static readonly IDictionary<PlayerState, string> playerStatesToAnimationFlags;
+	private static readonly string[] animationBoolFlags = new string[] {
+		"BounceLeft",
+		"BounceRight"
+	};
+
+	static PlayerPresenter() {
+		playerStatesToAnimationFlags = new Dictionary<PlayerState, string>();
+
+		playerStatesToAnimationFlags.Add(PlayerState.MovingLeft, animationBoolFlags[0]);
+		playerStatesToAnimationFlags.Add(PlayerState.MovingRight, animationBoolFlags[1]);
+	}
 
     public IPlayer Player {
 		get;
@@ -21,6 +36,7 @@ public class PlayerPresenter : PresenterBase<IInputProvider> {
 
 	protected override void BeforeInitialize(IInputProvider inputProvider)
 	{
+		playerAnimator = GetComponent<Animator>();
 	}
 
 	protected override void Initialize(IInputProvider inputProvider)
@@ -31,12 +47,24 @@ public class PlayerPresenter : PresenterBase<IInputProvider> {
 		Player.DirectionStream.Value = inputProvider.DirectionStream;
 		Player.AnimationFinishStream.Value = finishedAnimations.Select(s => Unit.Default);
 
-		Player.State.Subscribe(s => Debug.Log(string.Format("Player state changed to: {0}", s)));
-        finishedAnimations.Subscribe(animationName => Debug.Log(string.Format("Animation {0} finished", animationName)));
+		Player.State.Subscribe(state => {
+
+			foreach (var flag in animationBoolFlags) 
+			{
+				playerAnimator.SetBool(flag, false);
+			}
+
+			string flagToSet = null;
+			if (playerStatesToAnimationFlags.TryGetValue(state, out flagToSet)) 
+			{
+				playerAnimator.SetBool(flagToSet, true);
+			}
+		});
 	}
 
     public void OnAnimationFinish(string animationName)
     {
+		Debug.Log(string.Format("animation finished: {0}", animationName));
         finishedAnimations.OnNext(animationName);
     }
 }
