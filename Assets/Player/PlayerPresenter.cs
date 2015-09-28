@@ -2,7 +2,7 @@
 using UniRx;
 using System.Collections;
 
-public class PlayerPresenter : PresenterBase<InputLoader> {
+public class PlayerPresenter : PresenterBase<IInputProvider> {
 
     private Subject<string> finishedAnimations;
 
@@ -19,16 +19,16 @@ public class PlayerPresenter : PresenterBase<InputLoader> {
 		}
 	}
 
-	protected override void BeforeInitialize(InputLoader inputLoader)
+	protected override void BeforeInitialize(IInputProvider inputProvider)
 	{
 	}
 
-	protected override void Initialize(InputLoader inputLoader)
+	protected override void Initialize(IInputProvider inputProvider)
 	{
 		finishedAnimations = new Subject<string>();
 
 		Player = new PlayerImpl();
-		Player.DirectionStream.Value = inputLoader.DirectionStream;
+		Player.DirectionStream.Value = inputProvider.DirectionStream;
 		Player.AnimationFinishStream.Value = finishedAnimations.Select(s => Unit.Default);
 
 		Player.State.Subscribe(s => Debug.Log(string.Format("Player state changed to: {0}", s)));

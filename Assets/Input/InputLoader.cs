@@ -2,7 +2,11 @@
 using System.Linq;
 using UniRx;
 
-public class InputLoader : PresenterBase {
+public interface IInputProvider {
+	IObservable<Direction> DirectionStream { get; }
+}
+
+public class InputLoader : PresenterBase, IInputProvider {
 
 	public const float DEAD_ZONE_INCHES = 0.25f;
 
