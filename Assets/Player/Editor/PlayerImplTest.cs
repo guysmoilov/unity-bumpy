@@ -3,6 +3,7 @@ using UniRx;
 using NUnit.Framework;
 using System;
 using System.Collections.Generic;
+using System.Threading;
 
 [TestFixture, Timeout(500)]
 public class PlayerImplTest {
@@ -14,6 +15,7 @@ public class PlayerImplTest {
 		directionsToStates.Add(Direction.Right, PlayerState.MovingRight);
 		directionsToStates.Add(Direction.Left, PlayerState.MovingLeft);
 		directionsToStates.Add(Direction.Up, PlayerState.Rising);
+		directionsToStates.Add(Direction.Down, PlayerState.Falling);
 	}
 
 	#region ctor
@@ -41,7 +43,7 @@ public class PlayerImplTest {
 	private void setupPlayerObservables(IPlayer player, IObservable<Direction> directionStream, IObservable<Unit> animationFinishStream, Action<PlayerState> subscribeAction) {
 		player.DirectionStream.Value = directionStream;
 		player.AnimationFinishStream.Value = animationFinishStream;
-		player.State.SubscribeOn(Scheduler.Immediate).ObserveOn(Scheduler.Immediate).Subscribe(subscribeAction);
+		player.State.Skip(1).SubscribeOn(Scheduler.Immediate).ObserveOn(Scheduler.Immediate).Subscribe(subscribeAction);
 	}
 
 	private PlayerImpl setupPlayer(IObservable<Direction> directionStream, IObservable<Unit> animationFinishStream, Action<PlayerState> subscribeAction) {
@@ -116,61 +118,23 @@ public class PlayerImplTest {
 	#endregion
 
 	#region back to neutral from moving sideways
-
-//	private void backToNeturalTest(bool right, bool backToNeutral) {
-//		var directionStream = new Subject<Direction>();
-//		var animationFinishStream = new Subject<Unit>();
-//		
-//		var result = PlayerState.Idle;
-//		var expectedResult = right ? PlayerState.MovingRight : PlayerState.MovingLeft;
-//		var resultCount = 0;
-//		var expectedResultCount = 0;
-//
-//		setupPlayer(directionStream, animationFinishStream, playerState => {
-//			result = playerState;
-//			++resultCount;
-//		});
-//		
-//		directionStream.OnNext(right ? Direction.Right : Direction.Left);
-//		Assert.That(resultCount, Is.EqualTo(expectedResultCount));
-//		
-//		animationFinishStream.OnNext(Unit.Default);
-//		++expectedResultCount;
-//		Assert.That(resultCount, Is.EqualTo(expectedResultCount));
-//		Assert.That(result, Is.EqualTo(expectedResult));
-//
-//		if (backToNeutral) {
-//			directionStream.OnNext(Direction.Neutral);
-//			Assert.That(resultCount, Is.EqualTo(expectedResultCount));
-//			++expectedResultCount;
-//		}
-//		
-//		animationFinishStream.OnNext(Unit.Default);
-//		Assert.That(resultCount, Is.EqualTo(expectedResultCount));
-//		Assert.That(result, Is.EqualTo(backToNeutral ? PlayerState.Idle : expectedResult));
-//	}
-
 	[Test]
 	public void testPlayerState_backToNeutralAfterMovingRight() {
-//		backToNeturalTest(true, true);
 		testMoveTransitions(Direction.Right, Direction.Neutral, PlayerState.Idle);
 	}	
 
 	[Test]
 	public void testPlayerState_backToNeutralAfterMovingLeft() {
-//		backToNeturalTest(false, true);
 		testMoveTransitions(Direction.Left, Direction.Neutral, PlayerState.Idle);
 	}
 	
 	[Test]
 	public void testPlayerState_continueMovingRight() {
-//		backToNeturalTest(true, false);
 		testMoveTransitions(Direction.Right, null, PlayerState.MovingRight);
 	}	
 	
 	[Test]
 	public void testPlayerState_continueMovingLeft() {
-//		backToNeturalTest(false, false);
 		testMoveTransitions(Direction.Left, null, PlayerState.MovingLeft);
 	}
 
@@ -178,7 +142,7 @@ public class PlayerImplTest {
 
 	#region moving sideways to other directions
 
-	private void testMoveTransitions(Direction initial, Direction? after, PlayerState expectedState) {
+	private void testMoveTransitions(Direction initial, Direction? after, bool afterDirectionCausesStateChange, PlayerState expectedState) {
 		var directionStream = new Subject<Direction>();
 		var animationFinishStream = new Subject<Unit>();
 		
@@ -198,16 +162,24 @@ public class PlayerImplTest {
 		++expectedResultCount;
 		Assert.That(resultCount, Is.EqualTo(expectedResultCount));
 		Assert.That(result, Is.EqualTo(directionsToStates[initial]));
-
+		
 		if (after.HasValue) {
 			directionStream.OnNext(after.Value);
 			Assert.That(resultCount, Is.EqualTo(expectedResultCount));
-			++expectedResultCount;
+
+			if (afterDirectionCausesStateChange) 
+			{
+				++expectedResultCount;
+			}
 		}
 		
 		animationFinishStream.OnNext(Unit.Default);
 		Assert.That(resultCount, Is.EqualTo(expectedResultCount));
 		Assert.That(result, Is.EqualTo(expectedState));
+	}
+
+	private void testMoveTransitions(Direction initial, Direction? after, PlayerState expectedState) {
+		testMoveTransitions(initial, after, true, expectedState);
 	}
 
 	[Test]
@@ -233,47 +205,22 @@ public class PlayerImplTest {
 	#endregion
 
 	#region rising
+	private void testMoveUp(Direction? afterUp, bool afterDirectionCausesStateChange, PlayerState expectedState) {
+		testMoveTransitions(Direction.Up, afterUp, afterDirectionCausesStateChange, expectedState);
+	}
 
 	private void testMoveUp(Direction? afterUp, PlayerState expectedState) {
-		testMoveTransitions(Direction.Up, afterUp, expectedState);
-//		var directionStream = new Subject<Direction>();
-//		var animationFinishStream = new Subject<Unit>();
-//		
-//		var result = PlayerState.Idle;
-//		var resultCount = 0;
-//		var expectedResultCount = 0;
-//		setupPlayer(directionStream, animationFinishStream, playerState => {
-//			result = playerState;
-//			++resultCount;
-//		});
-//		
-//		directionStream.OnNext(Direction.Up);
-//		Assert.That(resultCount, Is.EqualTo(expectedResultCount));
-//		
-//		animationFinishStream.OnNext(Unit.Default);
-//		++expectedResultCount;
-//		Assert.That(resultCount, Is.EqualTo(expectedResultCount));
-//		Assert.That(result, Is.EqualTo(PlayerState.Rising));
-//
-//		if (afterUp.HasValue) {
-//			directionStream.OnNext(afterUp.Value);
-//			Assert.That(resultCount, Is.EqualTo(expectedResultCount));
-//			++expectedResultCount;
-//		}
-//		
-//		animationFinishStream.OnNext(Unit.Default);
-//		Assert.That(resultCount, Is.EqualTo(expectedResultCount));
-//		Assert.That(result, Is.EqualTo(expectedState));
+		testMoveUp(afterUp, true, expectedState);
 	}
 
 	[Test]
 	public void testPlayerState_continueUpIfDirectionUp() {
-		testMoveUp(Direction.Up, PlayerState.Rising);
+		testMoveUp(Direction.Up, false, PlayerState.Rising);
 	}
 
 	[Test]
 	public void testPlayerState_continueUpIfNeutral() {
-		testMoveUp(Direction.Up, PlayerState.Rising);
+		testMoveUp(Direction.Up, false, PlayerState.Rising);
 	}
 
 	[Test]
@@ -298,5 +245,14 @@ public class PlayerImplTest {
 
 	#endregion
 
+	#region falling
+
+//	[Test]
+//	public void testPlayerState_falling_ignoreInput([Values(Direction.Right, Direction.Left, Direction.Up, Direction.Down, Direction.Neutral)] Direction input) {
+//		testMoveTransitions(Direction.Down, input, PlayerState.Falling);
+//	}
+
 	//TODO: make falling tests after figuring out interaction with level (fall when no floor present)
+
+	#endregion
 }
