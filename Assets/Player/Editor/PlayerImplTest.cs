@@ -114,6 +114,111 @@ public class PlayerImplTest {
 		Assert.That(resultReceived);
 		Assert.That(result, Is.EqualTo(PlayerState.MovingLeft));
 	}
+	
+	[Test]
+	public void testPlayerState_MoveRightToNeutral() {
+		
+		var directionStream = new Subject<Direction>();
+		var animationFinishStream = new Subject<Unit>();
+		
+		var result = PlayerState.Idle;
+		var resultCount = 0;
+		setupPlayer(directionStream, animationFinishStream, playerState => {
+			result = playerState;
+			++resultCount;
+		});
+		
+		directionStream.OnNext(Direction.Neutral);
+		directionStream.OnNext(Direction.Right);
+		Assert.That(resultCount, Is.EqualTo(0));
+		
+		animationFinishStream.OnNext(Unit.Default);
+		Assert.That(resultCount, Is.EqualTo(1));
+		Assert.That(result, Is.EqualTo(PlayerState.MovingRight));
+
+		directionStream.OnNext(Direction.Right);
+		directionStream.OnNext(Direction.Neutral);
+		Assert.That(resultCount, Is.EqualTo(1));
+		
+		animationFinishStream.OnNext(Unit.Default);
+		Assert.That(resultCount, Is.EqualTo(2));
+		Assert.That(result, Is.EqualTo(PlayerState.Idle));
+	}
+
+	[Test]
+	public void testPlayerState_NeutralRightNeutral() {
+		
+		var directionStream = new Subject<Direction>();
+		var animationFinishStream = new Subject<Unit>();
+		
+		var result = PlayerState.Idle;
+		var resultCount = 0;
+		setupPlayer(directionStream, animationFinishStream, playerState => {
+			result = playerState;
+			++resultCount;
+		});
+		
+		directionStream.OnNext(Direction.Neutral);
+		directionStream.OnNext(Direction.Right);
+		directionStream.OnNext(Direction.Neutral);
+		Assert.That(resultCount, Is.EqualTo(0));
+		
+		animationFinishStream.OnNext(Unit.Default);
+		Assert.That(resultCount, Is.EqualTo(1));
+		Assert.That(result, Is.EqualTo(PlayerState.MovingRight));
+	}
+	
+	[Test]
+	public void testPlayerState_RightNeutralRight() {
+		
+		var directionStream = new Subject<Direction>();
+		var animationFinishStream = new Subject<Unit>();
+		
+		var result = PlayerState.Idle;
+		var resultCount = 0;
+		setupPlayer(directionStream, animationFinishStream, playerState => {
+			result = playerState;
+			++resultCount;
+		});
+		
+		directionStream.OnNext(Direction.Neutral);
+		directionStream.OnNext(Direction.Right);
+		Assert.That(resultCount, Is.EqualTo(0));
+
+		animationFinishStream.OnNext(Unit.Default);
+		Assert.That(resultCount, Is.EqualTo(1));
+		Assert.That(result, Is.EqualTo(PlayerState.MovingRight));
+
+		directionStream.OnNext(Direction.Neutral);
+		directionStream.OnNext(Direction.Right);
+		Assert.That(resultCount, Is.EqualTo(1));
+		
+		animationFinishStream.OnNext(Unit.Default);
+		Assert.That(resultCount, Is.EqualTo(2));
+		Assert.That(result, Is.EqualTo(PlayerState.MovingRight));
+	}
+	
+	[Test]
+	public void testPlayerState_directionThenNeutral() {
+		
+		var directionStream = new Subject<Direction>();
+		var animationFinishStream = new Subject<Unit>();
+		
+		var result = PlayerState.Idle;
+		var resultReceived = false;
+		setupPlayer(directionStream, animationFinishStream, playerState => {
+			result = playerState;
+			resultReceived = true;
+		});
+		
+		directionStream.OnNext(Direction.Right);
+		directionStream.OnNext(Direction.Neutral);
+		Assert.That(!resultReceived);
+		
+		animationFinishStream.OnNext(Unit.Default);
+        Assert.That(resultReceived);
+        Assert.That(result, Is.EqualTo(PlayerState.MovingRight));
+    }
 
 	#endregion
 
